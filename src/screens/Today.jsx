@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useStore, todayISO } from '../lib/store.js';
 import { Ring, Bar, Icon } from '../components/ui.jsx';
 import { TRAINING_DAYS } from '../data/exercises.js';
-import { fmt, num } from '../lib/coach.js';
+import { fmt, num, coachTips } from '../lib/coach.js';
 import { RECIPES } from '../data/meals.js';
 
 export default function Today({ go }) {
-  const { profile, meals, weights, plan, sessions, addWeight } = useStore();
+  const st = useStore();
+  const { profile, meals, weights, plan, sessions, addWeight, applyCalories, dismissTip, dismissed = {} } = st;
   const [w, setW] = useState('');
   const today = todayISO();
   const eaten = meals.filter((m) => m.date === today);
@@ -19,6 +20,7 @@ export default function Today({ go }) {
   const missingP = Math.max(0, profile.protein - p);
   const snack = RECIPES.filter((r) => r.when === 'Snack').sort((a, b) => b.p / b.kcal - a.p / a.kcal)[0];
   const dateLabel = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  const tips = coachTips(st).filter((t) => dismissed[t.id] !== today).slice(0, 3);
   const nextDay = TRAINING_DAYS.find((d) => d.weekday > new Date().getDay()) || TRAINING_DAYS[0];
 
   return (
@@ -67,6 +69,23 @@ export default function Today({ go }) {
           </div>
         </form>
       </div>
+
+      {tips.length > 0 && (
+        <div className="card col" style={{ gap: 12 }}>
+          <div className="row" style={{ gap: 8 }}><Icon.trend style={{ color: '#2BFF6A' }} /><p className="label">Dein Coach</p></div>
+          {tips.map((t) => (
+            <div key={t.id} className="col" style={{ gap: 8, paddingTop: 10, borderTop: '1px solid #2A2B30' }}>
+              <p className="small" style={{ lineHeight: 1.45 }}>{t.text}</p>
+              <div className="row" style={{ gap: 8 }}>
+                {t.kind === 'swap' && <button className="btn small outline" onClick={() => go('training/uebung/' + t.exId)}>Übung ansehen</button>}
+                {t.kind === 'kcal' && <button className="btn small outline" onClick={() => applyCalories(t.change)}>Übernehmen</button>}
+                {t.kind === 'food' && <button className="btn small outline" onClick={() => go('essen')}>Gerichte ansehen</button>}
+                {t.kind !== 'good' && <button className="btn small ghost" onClick={() => dismissTip(t.id)}>Heute nicht</button>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="card row" style={{ alignItems: 'flex-start' }}>
         <Icon.bulb style={{ color: '#2BFF6A', flexShrink: 0 }} />

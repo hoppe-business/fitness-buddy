@@ -55,13 +55,13 @@ export default function Settings({ back }) {
 
       <div className="card col">
         <p className="label">Daten sichern</p>
-        <p className="small muted" style={{ lineHeight: 1.45 }}>Deine Daten liegen nur auf diesem Gerät. Mit einem Backup kannst du sie sichern oder auf ein anderes Gerät übertragen. Automatischer Abgleich zwischen Handy und PC kommt im nächsten Schritt.</p>
+        <p className="small muted" style={{ lineHeight: 1.45 }}>Deine Daten liegen nur auf diesem Gerät. Mit einem Backup kannst du sie sichern oder auf ein anderes Gerät übertragen. Lade ab und zu ein Backup herunter, zum Beispiel einmal pro Woche.</p>
         <button className="btn" onClick={download}>Backup herunterladen</button>
         <button className="btn ghost" onClick={() => file.current?.click()}>Backup laden</button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={upload} />
       </div>
 
-      <p className="tiny muted" style={{ lineHeight: 1.5 }}>Übungsfotos und Muskeldaten: free-exercise-db (github.com/yuhonas/free-exercise-db). Muskelkarte: react-body-highlighter. Fitness Buddy · Version 0.1</p>
+      <p className="tiny muted" style={{ lineHeight: 1.5 }}>Übungsfotos und Muskeldaten: free-exercise-db (github.com/yuhonas/free-exercise-db). Muskelkarte: react-body-highlighter. Fitness Buddy · Version 0.2</p>
       {toast}
     </>
   );

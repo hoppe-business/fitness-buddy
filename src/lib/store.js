@@ -8,7 +8,7 @@ export const todayISO = () => {
 };
 
 const initial = {
-  profile: { name: 'Dustin', heightCm: 186, birth: '1992-11-13', male: true, startKg: 119, goalKg: 93, kcal: 2350, protein: 160, carbs: 260, fat: 75 },
+  profile: { name: 'Dustin', heightCm: 186, birth: '1992-11-13', male: true, startKg: 119, goalKg: 93, kcal: 2350, protein: 160, carbs: 260, fat: 75, trainTime: '18:00', weighTime: '07:00', calAdjustedAt: null },
   plan: { mo: DEFAULT_PLAN.mo.slice(), mi: DEFAULT_PLAN.mi.slice(), fr: DEFAULT_PLAN.fr.slice() },
   custom: [],
   // Jeder Eintrag: { id, date, exId, sets: [{ w, r }] }
@@ -18,7 +18,9 @@ const initial = {
   // { id, date, name, kcal, p, c, f }
   meals: [],
   quest: { push: 0, pull: 0, dip: 0, legs: 0, core: 0 },
-  questLog: []
+  questLog: [],
+  dismissed: {},
+  hiddenRecipes: []
 };
 
 export const useStore = create(
@@ -40,13 +42,17 @@ export const useStore = create(
       deleteMeal: (id) => set((s) => ({ meals: s.meals.filter((m) => m.id !== id) })),
       completeQuest: (path, max) => set((s) => ({ quest: { ...s.quest, [path]: Math.min(s.quest[path] + 1, max) }, questLog: s.questLog.concat({ path, date: todayISO() }) })),
       undoQuest: (path) => set((s) => ({ quest: { ...s.quest, [path]: Math.max(s.quest[path] - 1, 0) } })),
+      replaceInPlan: (oldId, newId) => set((s) => ({ plan: Object.fromEntries(Object.entries(s.plan).map(([k, v]) => [k, v.map((x) => (x === oldId ? newId : x))])) })),
+      applyCalories: (change) => set((s) => ({ profile: { ...s.profile, kcal: s.profile.kcal + change, carbs: Math.max(80, s.profile.carbs + Math.round(change / 4)), calAdjustedAt: todayISO() } })),
+      toggleRecipe: (id) => set((s) => ({ hiddenRecipes: (s.hiddenRecipes || []).includes(id) ? s.hiddenRecipes.filter((x) => x !== id) : (s.hiddenRecipes || []).concat(id) })),
+      dismissTip: (id) => set((s) => ({ dismissed: { ...(s.dismissed || {}), [id]: todayISO() } })),
       setProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
       importData: (data) => set(() => ({ ...initial, ...data })),
       exportData: () => {
-        const { profile, plan, custom, sessions, weights, meals, quest, questLog } = get();
-        return { profile, plan, custom, sessions, weights, meals, quest, questLog, exportedAt: new Date().toISOString(), version: 1 };
+        const { profile, plan, custom, sessions, weights, meals, quest, questLog, hiddenRecipes } = get();
+        return { profile, plan, custom, sessions, weights, meals, quest, questLog, hiddenRecipes, exportedAt: new Date().toISOString(), version: 1 };
       }
     }),
-    { name: 'fitness-buddy', version: 1 }
+    { name: 'fitness-buddy', version: 1, merge: (persisted, current) => ({ ...current, ...persisted, profile: { ...current.profile, ...(persisted?.profile || {}) } }) }
   )
 );

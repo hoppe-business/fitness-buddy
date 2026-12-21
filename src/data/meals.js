@@ -11,5 +11,14 @@ export const RECIPES = [
   { id: 'ofen', when: 'Abend', name: 'Ofenkartoffeln mit Kräuterquark und Hähnchen', kcal: 620, p: 55, c: 60, f: 12, note: '300 g Kartoffeln, 250 g Magerquark mit Kräutern und Gurke, 120 g Hähnchen' },
   { id: 'quark', when: 'Snack', name: 'Magerquark mit Gurke und Kräutern', kcal: 200, p: 30, c: 10, f: 1, note: '250 g Magerquark, Gurke, Kräuter, Salz' },
   { id: 'shake', when: 'Snack', name: 'Proteinshake mit Milch und Banane', kcal: 350, p: 35, c: 40, f: 5, note: '30 g Proteinpulver, 300 ml Milch 1,5 %, 1 Banane' },
-  { id: 'eier', when: 'Snack', name: '2 gekochte Eier mit Gurkensticks', kcal: 170, p: 13, c: 3, f: 11, note: '2 Eier, eine halbe Gurke' }
+  { id: 'eier', when: 'Snack', name: '2 gekochte Eier mit Gurkensticks', kcal: 170, p: 13, c: 3, f: 11, note: '2 Eier, eine halbe Gurke' },
+  { id: 'pancake', when: 'Frühstück', name: 'Protein-Pancakes mit Beeren', kcal: 470, p: 38, c: 55, f: 10, note: '2 Eier, 50 g Haferflocken, 150 g Magerquark, 1 Banane, Beeren' },
+  { id: 'brot', when: 'Frühstück', name: 'Vollkornbrot mit Hüttenkäse, Putenbrust und Gurke', kcal: 420, p: 38, c: 40, f: 10, note: '2 Scheiben Vollkornbrot, 150 g Hüttenkäse, 60 g Putenbrust, Gurke' },
+  { id: 'currys', when: 'Mittag', name: 'Hähnchen-Curry mit Reis und Paprika', kcal: 640, p: 48, c: 78, f: 13, note: '160 g Hähnchen, 80 g Reis (roh), Paprika, Erbsen, 150 ml Kokosmilch light, Curry' },
+  { id: 'kartsalat', when: 'Mittag', name: 'Kartoffel-Gurken-Salat mit Putenschnitzel', kcal: 580, p: 46, c: 55, f: 18, note: '300 g Kartoffeln, Gurke, Joghurt-Dressing mit Dill, 160 g Putenschnitzel' },
+  { id: 'gyros', when: 'Abend', name: 'Hähnchen-Gyros-Teller mit Tzatziki', kcal: 620, p: 52, c: 50, f: 20, note: '180 g Hähnchen mit Gyrosgewürz, 1 Fladenbrot klein, Tzatziki (Skyr, Gurke, Knoblauch), Salat' },
+  { id: 'omelett', when: 'Abend', name: 'Omelett mit Schinken, Paprika und Käse', kcal: 520, p: 42, c: 10, f: 34, note: '4 Eier, 50 g Kochschinken, Paprika, 30 g Käse light' },
+  { id: 'pizza', when: 'Abend', name: 'Wrap-Pizza mit Hähnchen und Paprika', kcal: 580, p: 48, c: 45, f: 20, note: 'Vollkorn-Wrap, Pesto statt Tomatensauce, 150 g Hähnchen, Paprika, 40 g Mozzarella light' },
+  { id: 'skyrsnack', when: 'Snack', name: 'Skyr mit Zimt und Apfel', kcal: 220, p: 25, c: 25, f: 1, note: '250 g Skyr, 1 Apfel, Zimt' },
+  { id: 'riegel', when: 'Snack', name: 'Proteinriegel', kcal: 200, p: 20, c: 20, f: 7, note: 'Ein Riegel mit mindestens 20 g Eiweiß' },
 ];

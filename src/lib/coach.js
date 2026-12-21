@@ -1,4 +1,5 @@
-import { CATALOG, GROUPS, MAIN_GROUPS } from '../data/exercises.js';
+import { CATALOG, GROUPS, MAIN_GROUPS, TRAINING_DAYS, alternativesOf as altSamePose } from '../data/exercises.js';
+import { RECIPES } from '../data/meals.js';
 
 export const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 export const num = (v) => parseFloat(String(v ?? '').replace(',', '.'));
@@ -66,4 +67,114 @@ export function balance(ids, custom) {
 
 export function tonnage(session) {
   return session.sets.reduce((a, s) => a + (num(s.w) || 0) * (num(s.r) || 0), 0);
+}
+
+// ---------- Smarter Coach (Schritt 4) ----------
+
+export const isoDaysAgo = (n, from = new Date()) => { const d = new Date(from); d.setDate(d.getDate() - n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const repsSum = (s) => s.sets.reduce((a, x) => a + (num(x.r) || 0), 0);
+
+// Stillstand: die letzten 3 Einheiten ohne mehr Gewicht und ohne mehr Wiederholungen als die erste davon.
+export function plateau(e, sessions) {
+  const list = sessionsFor(e.id, sessions).slice(-3);
+  if (list.length < 3) return false;
+  const w0 = num(list[0].sets[0]?.w) || 0; const r0 = repsSum(list[0]);
+  return list.slice(1).every((s) => (num(s.sets[0]?.w) || 0) <= w0 && repsSum(s) <= r0);
+}
+
+// Ersatzübung: gleiche Muskelgruppe, passt zum Ort des Tages, noch nicht im Plan. Gleiche Bewegung bevorzugt.
+export function swapOptions(e, all, planIds, where) {
+  const fits = (c) => !where || c.where === where || c.where === 'Studio & Zuhause';
+  const same = altSamePose(e, all).map((c) => c.id);
+  return all
+    .filter((c) => c.id !== e.id && c.group === e.group && !planIds.includes(c.id) && fits(c))
+    .sort((a, b) => (same.includes(b.id) ? 1 : 0) - (same.includes(a.id) ? 1 : 0))
+    .slice(0, 3);
+}
+
+export function dayOfExercise(id, plan) {
+  return TRAINING_DAYS.find((d) => (plan[d.id] || []).includes(id)) || null;
+}
+
+// Wochen-Check: Durchschnitt letzte 7 Tage gegen die 7 Tage davor.
+export function weightTrend(weights, now = new Date()) {
+  const avg = (a, b) => { const l = weights.filter((w) => w.date > isoDaysAgo(b, now) && w.date <= isoDaysAgo(a, now)); return l.length >= 2 ? l.reduce((s, w) => s + w.kg, 0) / l.length : null; };
+  const recent = avg(0, 7); const before = avg(7, 14);
+  if (recent == null || before == null) return null;
+  return { rate: recent - before, recent, before };
+}
+
+export function calorieAdvice(weights, profile, now = new Date()) {
+  const t = weightTrend(weights, now);
+  if (!t) return null;
+  if (profile.calAdjustedAt && profile.calAdjustedAt > isoDaysAgo(14, now)) return { ...t, change: 0 };
+  let change = 0;
+  if (t.rate > -0.25 && profile.kcal > 1900) change = -150;
+  else if (t.rate < -Math.max(1.2, t.recent * 0.01)) change = 150;
+  return { ...t, change };
+}
+
+// Rest-Tagesplan: wählt Gerichte für die restlichen Mahlzeiten, die möglichst genau in die Restkalorien passen und viel Eiweiß bringen.
+export function restOfDay(leftKcal, leftP, hour, eatenWhens = [], prefs = {}) {
+  const { hidden = [], counts = {} } = prefs;
+  let slots = hour < 10 ? ['Frühstück', 'Mittag', 'Abend'] : hour < 14 ? ['Mittag', 'Abend'] : hour < 20 ? ['Abend'] : [];
+  slots = slots.filter((s) => !eatenWhens.includes(s));
+  const withSnack = [slots, slots.concat('Snack')];
+  let best = null;
+  for (const sl of withSnack) {
+    if (!sl.length) continue;
+    const pools = sl.map((s) => RECIPES.filter((r) => r.when === s && !hidden.includes(r.id)));
+    if (pools.some((pl) => !pl.length)) continue;
+    const walk = (i, pick) => {
+      if (i === pools.length) {
+        const k = pick.reduce((a, r) => a + r.kcal, 0); const p = pick.reduce((a, r) => a + r.p, 0);
+        const over = Math.max(0, k - leftKcal);
+        const liked = pick.reduce((a, r) => a + Math.min(counts[r.id] || 0, 5), 0);
+        const score = Math.abs(leftKcal - k) + over * 2 - Math.min(p, Math.max(leftP, 0)) * 4 - liked * 15;
+        if (!best || score < best.score) best = { score, items: pick, kcal: k, p };
+        return;
+      }
+      for (const r of pools[i]) walk(i + 1, pick.concat(r));
+    };
+    walk(0, []);
+  }
+  return best;
+}
+
+// Tipps für die Coach-Karte auf „Heute“, wichtigste zuerst.
+export function coachTips(st, now = new Date()) {
+  const { profile, sessions, weights, meals, plan, custom } = st;
+  const tips = [];
+  const trainedWeek = new Set(sessions.filter((s) => s.date > isoDaysAgo(7, now)).map((s) => s.date)).size;
+  if (trainedWeek >= 3) tips.push({ id: 'streak', kind: 'good', text: `${trainedWeek} Trainingstage in den letzten 7 Tagen. Genau so baust du Muskeln auf.` });
+  // Stillstand
+  const ids = [...new Set(Object.values(plan).flat())];
+  for (const id of ids) {
+    const e = byId(id, custom);
+    if (e && (plateau(e, sessions) || staleExercise(e, sessions))) { tips.push({ id: 'plateau_' + id, kind: 'swap', exId: id, text: plateau(e, sessions) ? `Bei ${e.name} geht es seit 3 Einheiten nicht voran. Zeit für eine neue Übung für ${e.group}.` : `${e.name} machst du jetzt seit gut 6 Wochen. Ein Wechsel setzt einen neuen Reiz für ${e.group}.` }); break; }
+  }
+  // Kalorien-Check
+  const adv = calorieAdvice(weights, profile, now);
+  if (adv && adv.change) {
+    tips.push({ id: 'kcal', kind: 'kcal', change: adv.change, text: adv.change < 0
+      ? `Dein Gewicht ist diese Woche ${adv.rate > 0 ? 'gestiegen' : 'kaum gesunken'} (Wochenschnitt ${fmt(adv.recent)} kg). Ich schlage ${Math.abs(adv.change)} kcal weniger pro Tag vor: ${profile.kcal + adv.change} statt ${profile.kcal}.`
+      : `Du nimmst gerade sehr schnell ab (${fmt(Math.abs(adv.rate))} kg pro Woche). Damit deine Muskeln bleiben, iss ${adv.change} kcal mehr: ${profile.kcal + adv.change} pro Tag.` });
+  } else if (adv && adv.rate <= -0.25) tips.push({ id: 'trend', kind: 'good', text: `Wochenschnitt ${fmt(adv.recent)} kg, das sind ${fmt(Math.abs(adv.rate))} kg weniger als in der Woche davor. Perfektes Tempo.` });
+  // Eiweiß gestern
+  const pY = meals.filter((m) => m.date === isoDaysAgo(1, now)).reduce((a, m) => a + (num(m.p) || 0), 0);
+  if (pY > 0 && pY < profile.protein * 0.8) tips.push({ id: 'protein', kind: 'food', text: `Gestern waren es nur ${Math.round(pY)} g Eiweiß. Ich stelle dir heute eiweißreichere Gerichte zusammen. Schau unter Essen.` });
+  return tips;
+}
+
+// Lernt aus deinen Einträgen: wie oft du welches Gericht gegessen hast
+export function mealPrefs(meals, hidden = []) {
+  const counts = {};
+  meals.forEach((m) => { if (m.recipeId) counts[m.recipeId] = (counts[m.recipeId] || 0) + 1; });
+  return { counts, hidden };
+}
+
+// Rotation: nach 6 Wochen mit derselben Übung einen Wechsel anbieten
+export function staleExercise(e, sessions) {
+  const list = sessionsFor(e.id, sessions);
+  return list.length >= 12 && list[list.length - 12].date >= isoDaysAgo(56) ? true : false;
 }

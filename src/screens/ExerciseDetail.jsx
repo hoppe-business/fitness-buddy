@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import Model from 'react-body-highlighter';
 import { useStore, todayISO } from '../lib/store.js';
-import { allExercises, byId, recommendation, suggest, level, sessionsFor, tonnage, fmt, num, unitSuffix, repLabel } from '../lib/coach.js';
+import { allExercises, byId, plateau, staleExercise, swapOptions, dayOfExercise, recommendation, suggest, level, sessionsFor, tonnage, fmt, num, unitSuffix, repLabel } from '../lib/coach.js';
 import { muscles, imagesOf, guideOf, alternativesOf, MUSCLE_DE, MUSCLE_MAP } from '../data/exercises.js';
 import { ExerciseMedia, Accordion, LineChart, Icon, useToast } from '../components/ui.jsx';
 
@@ -23,15 +23,20 @@ export default function ExerciseDetail({ id, back, go }) {
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
-      {tab === 'training' && <LogTab key={e.id} e={e} />}
+      {tab === 'training' && <LogTab key={e.id} e={e} go={go} />}
       {tab === 'info' && <InfoTab e={e} go={go} custom={custom} />}
       {tab === 'stats' && <StatsTab key={e.id} e={e} sessions={sessions} />}
     </>
   );
 }
 
-function LogTab({ e }) {
-  const { sessions, saveSession } = useStore();
+function LogTab({ e, go }) {
+  const { sessions, saveSession, plan, custom, replaceInPlan } = useStore();
+  const [swapOpen, setSwapOpen] = useState(false);
+  const stale = !plateau(e, sessions) && staleExercise(e, sessions);
+  const stuck = plateau(e, sessions) || stale;
+  const pday = dayOfExercise(e.id, plan);
+  const swaps = pday ? swapOptions(e, allExercises(custom), plan[pday.id], pday.where) : [];
   const today = todayISO();
   const rec = recommendation(e, sessions, today);
   const saved = sessions.find((s) => s.exId === e.id && s.date === today);
@@ -77,6 +82,20 @@ function LogTab({ e }) {
         </div>
       </div>
       <button className="btn" onClick={finish}>{saved ? 'Änderungen speichern' : 'Übung abschließen'}</button>
+      {pday && (stuck || swapOpen) && (
+        <div className={'card col' + (stuck ? ' accent' : '')} style={{ gap: 8 }}>
+          <p className="label" style={{ color: stuck ? '#2BFF6A' : undefined }}>{stuck ? 'Coach: Zeit für Abwechslung' : 'Übung tauschen'}</p>
+          {stuck && <p className="small" style={{ lineHeight: 1.45 }}>{stale ? 'Du machst diese Übung seit gut 6 Wochen.' : 'Seit 3 Einheiten kein Fortschritt.'} Ein neuer Reiz für {e.group} bringt dich weiter. Passend für {pday.label} ({pday.where}):</p>}
+          {swaps.length === 0 && <p className="small muted">Keine passende Alternative gefunden.</p>}
+          {swaps.map((c) => (
+            <button key={c.id} className="listbtn" style={{ minHeight: 52, justifyContent: 'space-between' }} onClick={() => { replaceInPlan(e.id, c.id); go('training/uebung/' + c.id); }}>
+              <span className="col" style={{ gap: 2 }}><span style={{ fontWeight: 600, fontSize: 14 }}>{c.name}</span><span className="tiny muted">{c.where}</span></span>
+              <span className="small green" style={{ fontWeight: 600 }}>Tauschen</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {pday && !stuck && !swapOpen && <button className="btn ghost small" onClick={() => setSwapOpen(true)}>Übung im Plan tauschen</button>}
       {toast}
     </div>
   );

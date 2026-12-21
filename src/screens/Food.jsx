@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useStore, todayISO } from '../lib/store.js';
 import { RECIPES } from '../data/meals.js';
 import { Bar, Icon, useToast } from '../components/ui.jsx';
-import { num } from '../lib/coach.js';
+import { num, restOfDay, mealPrefs } from '../lib/coach.js';
 
 export default function Food() {
-  const { profile, meals, addMeal, deleteMeal } = useStore();
+  const { profile, meals, addMeal, deleteMeal, hiddenRecipes = [], toggleRecipe } = useStore();
+  const prefs = mealPrefs(meals, hiddenRecipes);
   const [form, setForm] = useState(null);
   const [filter, setFilter] = useState('Passend');
   const [toast, show] = useToast();
@@ -13,10 +14,13 @@ export default function Food() {
   const eaten = meals.filter((m) => m.date === today);
   const sum = (k) => eaten.reduce((a, m) => a + (num(m[k]) || 0), 0);
   const left = profile.kcal - sum('kcal'); const leftP = profile.protein - sum('p');
-  let recs = RECIPES;
-  if (filter === 'Passend') recs = RECIPES.filter((r) => r.kcal <= Math.max(left, 200)).sort((a, b) => b.p / b.kcal - a.p / a.kcal);
-  else if (filter !== 'Alle') recs = RECIPES.filter((r) => r.when === filter);
-  const add = (m) => { addMeal({ name: m.name, kcal: num(m.kcal) || 0, p: num(m.p) || 0, c: num(m.c) || 0, f: num(m.f) || 0 }); show('Eingetragen'); };
+  const visible = RECIPES.filter((r) => !hiddenRecipes.includes(r.id));
+  let recs = visible;
+  if (filter === 'Passend') recs = visible.filter((r) => r.kcal <= Math.max(left, 200)).sort((a, b) => (prefs.counts[b.id] || 0) - (prefs.counts[a.id] || 0) || b.p / b.kcal - a.p / a.kcal);
+  else if (filter === 'Ausgeblendet') recs = RECIPES.filter((r) => hiddenRecipes.includes(r.id));
+  else if (filter !== 'Alle') recs = visible.filter((r) => r.when === filter);
+  const plan = restOfDay(left, leftP, new Date().getHours(), eaten.map((m) => m.when).filter(Boolean), prefs);
+  const add = (m) => { addMeal({ when: m.when, recipeId: m.id, name: m.name, kcal: num(m.kcal) || 0, p: num(m.p) || 0, c: num(m.c) || 0, f: num(m.f) || 0 }); show('Eingetragen'); };
 
   return (
     <>
@@ -54,16 +58,33 @@ export default function Food() {
         <button className="btn dashed" onClick={() => setForm({ name: '', kcal: '', p: '', c: '', f: '' })}>+ Mahlzeit erfassen</button>
       )}
 
+      {plan && left > 150 && (
+        <div className="card accent col" style={{ gap: 8 }}>
+          <p className="label" style={{ color: '#2BFF6A' }}>Coach: So passt der Rest des Tages</p>
+          {plan.items.map((r) => (
+            <div key={r.id} className="row between" style={{ gap: 10 }}>
+              <div className="col" style={{ gap: 2 }}><span className="tiny muted">{r.when}</span><span style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</span><span className="tiny muted">{r.kcal} kcal · {r.p} g Eiweiß</span></div>
+              <button className="btn small outline" onClick={() => add(r)}>Eintragen</button>
+            </div>
+          ))}
+          <p className="small" style={{ lineHeight: 1.45 }}>Zusammen {plan.kcal} kcal und {plan.p} g Eiweiß. Damit landest du bei etwa {Math.round(sum('kcal') + plan.kcal)} von {profile.kcal} kcal und {Math.round(sum('p') + plan.p)} von {profile.protein} g Eiweiß.</p>
+        </div>
+      )}
+
       <p className="label">Gerichtvorschläge</p>
-      <div className="chips">{['Passend', 'Frühstück', 'Mittag', 'Abend', 'Snack', 'Alle'].map((f) => <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}</div>
-      {filter === 'Passend' && <p className="tiny muted">Passt in deine restlichen Kalorien, eiweißreichste zuerst.</p>}
+      <div className="chips">{['Passend', 'Frühstück', 'Mittag', 'Abend', 'Snack', 'Alle'].concat(hiddenRecipes.length ? ['Ausgeblendet'] : []).map((f) => <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}</div>
+      {filter === 'Passend' && <p className="tiny muted">Passt in deine restlichen Kalorien. Deine Lieblingsgerichte und eiweißreiche zuerst.</p>}
       {recs.map((r) => (
         <div key={r.id} className="card col" style={{ gap: 6 }}>
           <span className="tiny green" style={{ fontWeight: 600 }}>{r.when.toUpperCase()}</span>
           <h3>{r.name}</h3>
           <p className="small muted" style={{ lineHeight: 1.45 }}>{r.note}</p>
           <p className="small">{r.kcal} kcal · {r.p} g Eiweiß · {r.c} g KH · {r.f} g Fett</p>
-          <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => add(r)}>Eintragen</button>
+          <div className="row" style={{ gap: 8 }}>
+            {!hiddenRecipes.includes(r.id) && <button className="btn small" onClick={() => add(r)}>Eintragen</button>}
+            <button className="btn small ghost" onClick={() => toggleRecipe(r.id)}>{hiddenRecipes.includes(r.id) ? 'Wieder vorschlagen' : 'Mag ich nicht'}</button>
+            {prefs.counts[r.id] > 1 && <span className="tiny green" style={{ marginLeft: 'auto' }}>{prefs.counts[r.id]}× gegessen</span>}
+          </div>
         </div>
       ))}
       <p className="tiny dim">Alle Gerichte ohne Zwiebeln, Tomaten und Fisch. Nährwerte sind Richtwerte.</p>
