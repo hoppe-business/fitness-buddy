@@ -61,7 +61,7 @@ export default function Settings({ back }) {
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={upload} />
       </div>
 
-      <p className="tiny muted" style={{ lineHeight: 1.5 }}>Übungsfotos und Muskeldaten: free-exercise-db (github.com/yuhonas/free-exercise-db). Muskelkarte: react-body-highlighter. Fitness Buddy · Version 0.2</p>
+      <p className="tiny muted" style={{ lineHeight: 1.5 }}>Lebensmitteldaten: Open Food Facts (ODbL). Übungsfotos und Muskeldaten: free-exercise-db (github.com/yuhonas/free-exercise-db). Muskelkarte: react-body-highlighter. Fitness Buddy · Version 0.3</p>
       {toast}
     </>
   );

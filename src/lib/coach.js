@@ -1,5 +1,5 @@
 import { CATALOG, GROUPS, MAIN_GROUPS, TRAINING_DAYS, alternativesOf as altSamePose } from '../data/exercises.js';
-import { RECIPES } from '../data/meals.js';
+import { RECIPES, allowed, INGREDIENTS } from '../data/meals.js';
 
 export const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 export const num = (v) => parseFloat(String(v ?? '').replace(',', '.'));
@@ -116,14 +116,14 @@ export function calorieAdvice(weights, profile, now = new Date()) {
 
 // Rest-Tagesplan: wählt Gerichte für die restlichen Mahlzeiten, die möglichst genau in die Restkalorien passen und viel Eiweiß bringen.
 export function restOfDay(leftKcal, leftP, hour, eatenWhens = [], prefs = {}) {
-  const { hidden = [], counts = {} } = prefs;
+  const { hidden = [], counts = {}, recipes = RECIPES } = prefs;
   let slots = hour < 10 ? ['Frühstück', 'Mittag', 'Abend'] : hour < 14 ? ['Mittag', 'Abend'] : hour < 20 ? ['Abend'] : [];
   slots = slots.filter((s) => !eatenWhens.includes(s));
   const withSnack = [slots, slots.concat('Snack')];
   let best = null;
   for (const sl of withSnack) {
     if (!sl.length) continue;
-    const pools = sl.map((s) => RECIPES.filter((r) => r.when === s && !hidden.includes(r.id)));
+    const pools = sl.map((s) => recipes.filter((r) => r.when === s && !hidden.includes(r.id)));
     if (pools.some((pl) => !pl.length)) continue;
     const walk = (i, pick) => {
       if (i === pools.length) {
@@ -177,4 +177,56 @@ export function mealPrefs(meals, hidden = []) {
 export function staleExercise(e, sessions) {
   const list = sessionsFor(e.id, sessions);
   return list.length >= 12 && list[list.length - 12].date >= isoDaysAgo(56) ? true : false;
+}
+
+// Gerichte, die zu deinen Vorlieben passen
+export function recipePool(st) {
+  return RECIPES.filter((r) => !(st.hiddenRecipes || []).includes(r.id) && allowed(r, st.dislikes || [], st.customDislikes || []));
+}
+
+export const SLOTS = ['Frühstück', 'Mittag', 'Abend', 'Snack'];
+
+// Wochenplan: pro Tag 4 Mahlzeiten nah am Kalorienziel, viel Eiweiß, möglichst abwechslungsreich
+export function buildWeek(pool, profile, counts = {}, startDate = new Date(), days = 7) {
+  const bySlot = SLOTS.map((s) => pool.filter((r) => r.when === s));
+  if (bySlot.some((l) => !l.length)) return null;
+  const used = {}; const out = {}; let prev = [];
+  for (let d = 0; d < days; d++) {
+    const date = isoDaysAgo(-d, startDate);
+    let best = null;
+    for (const a of bySlot[0]) for (const b of bySlot[1]) for (const c of bySlot[2]) for (const e of bySlot[3]) {
+      const pick = [a, b, c, e];
+      const k = pick.reduce((x, r) => x + r.kcal, 0); const p = pick.reduce((x, r) => x + r.p, 0);
+      let score = Math.abs(profile.kcal - k) + Math.max(0, profile.protein - p) * 6;
+      pick.forEach((r) => { score += (used[r.id] || 0) * 70 + (prev.includes(r.id) ? 200 : 0) - Math.min(counts[r.id] || 0, 5) * 8; });
+      score += Math.random() * 30;
+      if (!best || score < best.score) best = { score, pick };
+    }
+    out[date] = Object.fromEntries(SLOTS.map((s, i) => [s, best.pick[i].id]));
+    best.pick.forEach((r) => { used[r.id] = (used[r.id] || 0) + 1; });
+    prev = best.pick.map((r) => r.id);
+  }
+  return out;
+}
+
+// Einkaufsliste aus dem Wochenplan (ab einem Datum), nach Kategorie gruppiert
+export function shoppingList(weekPlan, fromDate) {
+  const items = {};
+  Object.entries(weekPlan).filter(([d]) => d >= fromDate).forEach(([, slots]) => {
+    Object.values(slots).forEach((id) => {
+      const r = RECIPES.find((x) => x.id === id); if (!r) return;
+      r.ing.forEach(([n, a, u]) => { const k = n + '|' + u; items[k] = items[k] || { name: n, unit: u, amount: 0, cat: INGREDIENTS[n]?.[0] || 'Sonstiges' }; items[k].amount += a; });
+    });
+  });
+  const groups = {};
+  Object.entries(items).forEach(([k, it]) => { (groups[it.cat] = groups[it.cat] || []).push({ key: k, ...it }); });
+  Object.values(groups).forEach((l) => l.sort((a, b) => a.name.localeCompare(b.name)));
+  return groups;
+}
+
+export function amountText(a, u) {
+  const r = u === 'g' || u === 'ml' ? Math.round(a / 10) * 10 : Math.round(a * 2) / 2;
+  if (u === 'g' && r >= 1000) return fmt(r / 1000) + ' kg';
+  if (u === 'ml' && r >= 1000) return fmt(r / 1000) + ' l';
+  return (r === 0.5 ? '½' : fmt(r)) + ' ' + (u === 'Stück' ? 'Stk.' : u);
 }

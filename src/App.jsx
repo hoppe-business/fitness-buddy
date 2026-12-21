@@ -27,7 +27,7 @@ export default function App() {
   let screen;
   if (route.tab === 'training' && route.sub === 'uebung' && route.extra) screen = <ExerciseDetail id={route.extra} back={back} go={go} />;
   else if (route.tab === 'training') screen = <Training go={go} sub={route.sub} />;
-  else if (route.tab === 'essen') screen = <Food go={go} />;
+  else if (route.tab === 'essen') screen = <Food go={go} sub={route.sub} />;
   else if (route.tab === 'fortschritt') screen = <Progress go={go} />;
   else if (route.tab === 'einstellungen') screen = <Settings back={back} />;
   else screen = <Today go={go} />;

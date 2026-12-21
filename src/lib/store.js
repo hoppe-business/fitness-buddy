@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_PLAN } from '../data/exercises.js';
+import { DEFAULT_DISLIKES } from '../data/meals.js';
 
 export const todayISO = () => {
   const d = new Date();
@@ -20,7 +21,14 @@ const initial = {
   quest: { push: 0, pull: 0, dip: 0, legs: 0, core: 0 },
   questLog: [],
   dismissed: {},
-  hiddenRecipes: []
+  hiddenRecipes: [],
+  dislikes: DEFAULT_DISLIKES.slice(),
+  customDislikes: [],
+  // Favoriten: { key, name, kcal, p, c, f, when?, recipeId? }
+  favorites: [],
+  // { [Datum]: { Frühstück: rezeptId, Mittag, Abend, Snack } }
+  weekPlan: {},
+  shopChecked: {}
 };
 
 export const useStore = create(
@@ -45,12 +53,22 @@ export const useStore = create(
       replaceInPlan: (oldId, newId) => set((s) => ({ plan: Object.fromEntries(Object.entries(s.plan).map(([k, v]) => [k, v.map((x) => (x === oldId ? newId : x))])) })),
       applyCalories: (change) => set((s) => ({ profile: { ...s.profile, kcal: s.profile.kcal + change, carbs: Math.max(80, s.profile.carbs + Math.round(change / 4)), calAdjustedAt: todayISO() } })),
       toggleRecipe: (id) => set((s) => ({ hiddenRecipes: (s.hiddenRecipes || []).includes(id) ? s.hiddenRecipes.filter((x) => x !== id) : (s.hiddenRecipes || []).concat(id) })),
+      toggleDislike: (t) => set((s) => ({ dislikes: s.dislikes.includes(t) ? s.dislikes.filter((x) => x !== t) : s.dislikes.concat(t) })),
+      addCustomDislike: (t) => set((s) => ({ customDislikes: s.customDislikes.includes(t) ? s.customDislikes : s.customDislikes.concat(t) })),
+      removeCustomDislike: (t) => set((s) => ({ customDislikes: s.customDislikes.filter((x) => x !== t) })),
+      toggleFavorite: (m) => set((s) => {
+        const key = m.recipeId || m.name.toLowerCase();
+        return { favorites: s.favorites.some((f) => f.key === key) ? s.favorites.filter((f) => f.key !== key) : s.favorites.concat({ key, name: m.name, kcal: m.kcal, p: m.p, c: m.c, f: m.f, when: m.when, recipeId: m.recipeId }) };
+      }),
+      setWeekPlan: (plan) => set(() => ({ weekPlan: plan, shopChecked: {} })),
+      setPlanMeal: (date, slot, id) => set((s) => ({ weekPlan: { ...s.weekPlan, [date]: { ...(s.weekPlan[date] || {}), [slot]: id } } })),
+      toggleShop: (k) => set((s) => ({ shopChecked: { ...s.shopChecked, [k]: !s.shopChecked[k] } })),
       dismissTip: (id) => set((s) => ({ dismissed: { ...(s.dismissed || {}), [id]: todayISO() } })),
       setProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
       importData: (data) => set(() => ({ ...initial, ...data })),
       exportData: () => {
-        const { profile, plan, custom, sessions, weights, meals, quest, questLog, hiddenRecipes } = get();
-        return { profile, plan, custom, sessions, weights, meals, quest, questLog, hiddenRecipes, exportedAt: new Date().toISOString(), version: 1 };
+        const { profile, plan, custom, sessions, weights, meals, quest, questLog, hiddenRecipes, dislikes, customDislikes, favorites, weekPlan } = get();
+        return { profile, plan, custom, sessions, weights, meals, quest, questLog, hiddenRecipes, dislikes, customDislikes, favorites, weekPlan, exportedAt: new Date().toISOString(), version: 1 };
       }
     }),
     { name: 'fitness-buddy', version: 1, merge: (persisted, current) => ({ ...current, ...persisted, profile: { ...current.profile, ...(persisted?.profile || {}) } }) }

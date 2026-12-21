@@ -11,6 +11,9 @@ export const Icon = {
   gear: (p) => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...P} {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>,
   trend: (p) => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...P} {...p}><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>,
   lock: (p) => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...P} {...p}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
+  barcode: (p) => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...P} {...p}><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8" /></svg>,
+  star: ({ on, ...p }) => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'} {...p}><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z" /></svg>,
+  search: (p) => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} {...p}><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>,
   plus: (p) => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} {...p}><path d="M12 5v14M5 12h14" /></svg>
 };
 
